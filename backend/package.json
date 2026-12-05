@@ -7,8 +7,9 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "start:dev": "ts-node src/main.ts",
-    "db:setup": "ts-node scripts/setup-db.ts --create --reset",
+    "db:setup": "ts-node scripts/setup-db.ts --create",
     "db:seed": "ts-node scripts/setup-db.ts --seed-only",
+    "db:reset": "ts-node scripts/setup-db.ts --create --reset",
     "test": "jest --config test/jest-e2e.json --runInBand",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand"
   },

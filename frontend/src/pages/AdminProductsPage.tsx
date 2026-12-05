@@ -103,7 +103,7 @@ export function AdminProductsPage() {
           <strong className={stats.out > 0 ? 'is-alert' : ''}>{stats.out}</strong>
         </div>
         <div className="ledger-note">
-          Editar guarda una nueva versión. Si alguien más cambió el producto, la API responde 409.
+          Editar guarda una nueva versión. Si el producto cambió desde que lo abriste, se muestra un conflicto 409.
         </div>
       </div>
 

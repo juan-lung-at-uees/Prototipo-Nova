@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { api, type RuntimeSelection } from './api/client';
 import { AuthProvider, homeFor, useAuth } from './auth/AuthContext';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { AdminLayout } from './pages/AdminLayout';
@@ -12,9 +14,43 @@ function HomeRedirect() {
   return <Navigate to={session ? homeFor(session.user.role) : '/login'} replace />;
 }
 
-export default function App() {
+function DemoModeNotice({ reason }: { reason?: string }) {
+  const [resetError, setResetError] = useState<string | null>(null);
+
+  const reset = () => {
+    if (!window.confirm('Se borrarán del navegador las ventas y cambios del demo. ¿Continuar?')) {
+      return;
+    }
+    try {
+      api.resetDemoData();
+      window.location.reload();
+    } catch {
+      setResetError('No se pudieron restablecer los datos locales.');
+    }
+  };
+
   return (
-    <AuthProvider>
+    <aside className="demo-mode-notice" role="status">
+      <div>
+        <strong>Modo de demostración local</strong>
+        <span>
+          {reason ? ` ${reason}` : ''} Los cambios permanecen en este navegador; no se comparten ni
+          se respaldan. Los roles demo no ofrecen seguridad real: no ingreses datos personales o
+          transacciones reales.
+        </span>
+        {resetError && <span className="demo-reset-error">{resetError}</span>}
+      </div>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
+        Restablecer demo
+      </button>
+    </aside>
+  );
+}
+
+export default function App({ runtime }: { runtime: RuntimeSelection }) {
+  return (
+    <AuthProvider mode={runtime.mode}>
+      {runtime.mode === 'demo' && <DemoModeNotice reason={runtime.reason} />}
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route

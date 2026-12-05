@@ -1,0 +1,24 @@
+@startuml Nova_C4_Nivel2_Contenedores
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Comercial Nova - Contenedores implementados (C4 Nivel 2)
+
+Person(admin, "Administrador", "Gestiona el catálogo y consulta las ventas.")
+Person(operator, "Operario", "Registra ventas en el punto de atención.")
+
+System_Boundary(nova, "Comercial Nova") {
+  Container(web, "Aplicación web operativa", "React 19, TypeScript, Vite", "SPA para POS, administración y consulta de ventas.")
+  Container(api, "API REST", "NestJS 11, TypeScript", "Autenticación JWT, autorización por roles, catálogo y ventas. Prefijo /api.")
+  ContainerDb(db, "Base de datos", "PostgreSQL 16", "Usuarios, productos, ventas y detalles de venta.")
+}
+
+Rel(admin, web, "Administra productos y consulta ventas", "Navegador")
+Rel(operator, web, "Opera el POS y consulta productos", "Navegador")
+Rel(web, api, "Consume endpoints REST", "HTTP/JSON, Bearer JWT")
+Rel(api, db, "SQL parametrizado y transacciones", "pg / TCP")
+
+note bottom of nova
+La aplicación móvil descrita en el diseño original es futura y no está implementada.
+La persistencia usa pg y SQL explícito; no se usa Prisma.
+end note
+@enduml

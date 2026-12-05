@@ -1,0 +1,52 @@
+@startuml Nova_Secuencia_Concurrencia_Venta
+autonumber
+skinparam shadowing false
+title Comercial Nova - Concurrencia al vender la última unidad
+
+actor "Operario A" as operatorA
+actor "Operario B" as operatorB
+participant "SalesController" as controller
+participant "SalesService" as service
+participant "SalesRepository\n(invocación A)" as repositoryA
+participant "SalesRepository\n(invocación B)" as repositoryB
+participant "DatabaseService" as databaseService
+database "PostgreSQL\n(products, sales, sale_items)" as db
+
+operatorA -> controller: POST /api/sales
+controller -> service: register(userA, dtoA)
+service -> repositoryA: createSale(..., itemsA)
+repositoryA -> databaseService: withTransaction(callbackA)
+databaseService -> db: BEGIN
+repositoryA -> db: SELECT id, name, price, stock\nFROM products ... ORDER BY id FOR UPDATE
+db --> repositoryA: stock = 1 (fila bloqueada)
+
+operatorB -> controller: POST /api/sales
+controller -> service: register(userB, dtoB)
+service -> repositoryB: createSale(..., itemsB)
+repositoryB -> databaseService: withTransaction(callbackB)
+databaseService -> db: BEGIN
+repositoryB -> db: SELECT ... FOR UPDATE
+note right of db
+La segunda consulta espera
+el bloqueo de la fila.
+end note
+
+repositoryA -> repositoryA: Verifica stock y calcula importes
+repositoryA -> db: INSERT sales y sale_items
+repositoryA -> db: UPDATE products SET stock = stock - 1,\nversion = version + 1
+databaseService -> db: COMMIT
+db --> databaseService: Transacción A confirmada
+databaseService --> repositoryA: Sale
+repositoryA --> service: Sale
+service --> controller: Venta creada
+controller --> operatorA: HTTP 201 Created
+
+db --> repositoryB: stock = 0 (bloqueo liberado)
+repositoryB -> repositoryB: Detecta stock insuficiente
+repositoryB -> databaseService: Lanza ConflictException
+databaseService -> db: ROLLBACK
+databaseService --> repositoryB: Propaga ConflictException
+repositoryB --> service: ConflictException
+service --> controller: ConflictException
+controller --> operatorB: STOCK_INSUFICIENTE
+@enduml

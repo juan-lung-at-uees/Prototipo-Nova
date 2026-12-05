@@ -6,10 +6,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, SESSION_KEY } from '../api/client';
+import { api, SESSION_KEY, type RuntimeSelection } from '../api/client';
+import { DEMO_SESSION_KEY } from '../api/demo-store';
+import { ApiError } from '../api/errors';
 import type { Role, Session, User } from '../api/types';
 
 interface AuthContextValue {
+  mode: RuntimeSelection['mode'];
   session: Session | null;
   login: (username: string, password: string) => Promise<User>;
   logout: () => void;
@@ -17,9 +20,12 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function readSession(): Session | null {
+function readSession(mode: RuntimeSelection['mode']): Session | null {
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
+    const raw =
+      mode === 'demo'
+        ? sessionStorage.getItem(DEMO_SESSION_KEY)
+        : localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Session;
     return parsed.accessToken && parsed.user ? parsed : null;
@@ -28,22 +34,34 @@ function readSession(): Session | null {
   }
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(readSession);
+export function AuthProvider({
+  children,
+  mode,
+}: {
+  children: ReactNode;
+  mode: RuntimeSelection['mode'];
+}) {
+  const [session, setSession] = useState<Session | null>(() => readSession(mode));
 
   const login = useCallback(async (username: string, password: string) => {
     const next = await api.login(username, password);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    try {
+      if (mode === 'demo') sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(next));
+      else localStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    } catch {
+      throw new ApiError(0, 'No se pudo guardar la sesión en el almacenamiento del navegador.');
+    }
     setSession(next);
     return next.user;
-  }, []);
+  }, [mode]);
 
   const logout = useCallback(() => {
-    localStorage.removeItem(SESSION_KEY);
+    if (mode === 'demo') sessionStorage.removeItem(DEMO_SESSION_KEY);
+    else localStorage.removeItem(SESSION_KEY);
     setSession(null);
-  }, []);
+  }, [mode]);
 
-  const value = useMemo(() => ({ session, login, logout }), [session, login, logout]);
+  const value = useMemo(() => ({ mode, session, login, logout }), [mode, session, login, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

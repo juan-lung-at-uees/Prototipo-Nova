@@ -1,0 +1,51 @@
+@startuml Nova_C4_Nivel3_Componentes_API
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Comercial Nova - Componentes de la API implementada (C4 Nivel 3)
+
+Container(web, "Aplicación web operativa", "React 19, TypeScript, Vite", "Cliente SPA.")
+ContainerDb(db, "Base de datos", "PostgreSQL 16", "Persistencia relacional.")
+
+Container_Boundary(api, "API REST - NestJS 11 / TypeScript") {
+  Component(authController, "AuthController", "NestJS Controller", "POST /api/auth/login; GET /api/auth/me.")
+  Component(productsController, "ProductsController", "NestJS Controller", "GET/POST/PATCH /api/products.")
+  Component(salesController, "SalesController", "NestJS Controller", "POST/GET /api/sales.")
+  Component(healthController, "HealthController", "NestJS Controller", "GET /api/health.")
+
+  Component(authService, "AuthService", "Provider", "Valida credenciales, emite JWT y consulta el perfil.")
+  Component(productsService, "ProductsService", "Provider", "Coordina catálogo, SKU duplicado y control optimista de versión.")
+  Component(salesService, "SalesService", "Provider", "Normaliza artículos y prepara el registro de ventas.")
+
+  Component(productsRepository, "ProductsRepository", "SQL Repository", "Consulta productos y aplica actualizaciones por versión.")
+  Component(salesRepository, "SalesRepository", "SQL Repository", "Bloquea stock, calcula importes y persiste ventas.")
+  Component(databaseService, "DatabaseService", "PostgreSQL Pool (pg)", "Ejecuta consultas y transacciones con BEGIN/COMMIT/ROLLBACK.")
+
+  Component(jwtGuard, "JwtAuthGuard", "NestJS Guard", "Protege endpoints autenticados.")
+  Component(rolesGuard, "RolesGuard", "NestJS Guard", "Aplica restricciones por rol.")
+}
+
+Rel(web, authController, "Autenticación", "HTTP/JSON")
+Rel(web, productsController, "Consulta y administra productos", "HTTP/JSON")
+Rel(web, salesController, "Registra y consulta ventas", "HTTP/JSON")
+
+Rel(authController, authService, "Delega autenticación")
+Rel(productsController, productsService, "Delega catálogo")
+Rel(salesController, salesService, "Delega ventas")
+Rel(productsController, jwtGuard, "Protegido por")
+Rel(productsController, rolesGuard, "Protegido por")
+Rel(salesController, jwtGuard, "Protegido por")
+Rel(salesController, rolesGuard, "Protegido por")
+
+Rel(authService, databaseService, "Consulta usuarios")
+Rel(productsService, productsRepository, "Coordina operaciones")
+Rel(salesService, salesRepository, "Crea y lista ventas")
+Rel(productsRepository, databaseService, "Ejecuta SQL")
+Rel(salesRepository, databaseService, "Abre transacción")
+Rel(databaseService, db, "Consultas parametrizadas", "SQL / pg")
+
+note right of salesRepository
+La venta bloquea filas con SELECT ... FOR UPDATE,
+verifica stock y persiste sales/sale_items
+dentro de una misma transacción.
+end note
+@enduml

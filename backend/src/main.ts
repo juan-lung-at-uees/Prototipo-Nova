@@ -3,12 +3,16 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { requestLoggingMiddleware } from './common/middleware/request-logging.middleware';
+import { isSwaggerEnabled, resolveCorsOrigins } from './config/runtime-config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
+  const nodeEnv = config.get<string>('NODE_ENV');
 
   app.setGlobalPrefix('api');
+  app.use(requestLoggingMiddleware);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -18,30 +22,33 @@ async function bootstrap() {
     }),
   );
 
-  const corsOrigins = (
-    config.get<string>('CORS_ORIGIN') ??
-    'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173'
-  )
-    .split(',')
-    .map((origin) => origin.trim());
-  app.enableCors({ origin: corsOrigins, credentials: true });
+  const corsOrigins = resolveCorsOrigins(nodeEnv, config.get<string>('CORS_ORIGIN'));
+  app.enableCors({
+    origin: corsOrigins,
+    credentials: false,
+    exposedHeaders: ['X-Request-Id'],
+  });
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Comercial Nova API')
-    .setDescription(
-      'API REST compartida por la web y una futura app móvil. Autenticación Bearer JWT.',
-    )
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  if (isSwaggerEnabled(nodeEnv)) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Comercial Nova API')
+      .setDescription(
+        'API REST compartida por la web y una futura app móvil. Autenticación Bearer JWT.',
+      )
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = Number(config.get<string>('PORT') ?? 3000);
   await app.listen(port);
 
-  console.log(`API Comercial Nova en http://localhost:${port}/api`);
-  console.log(`Documentación Swagger en http://localhost:${port}/api/docs`);
+  console.log(`API Comercial Nova escuchando en el puerto ${port}.`);
+  if (isSwaggerEnabled(nodeEnv)) {
+    console.log(`Documentación Swagger disponible en el puerto ${port}, ruta /api/docs.`);
+  }
 }
 
 void bootstrap();

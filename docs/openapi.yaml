@@ -1,0 +1,326 @@
+openapi: 3.0.3
+info:
+  title: Comercial Nova API
+  version: 1.0.0
+  description: Contrato HTTP de la API compartida por la SPA y futuros clientes.
+servers:
+  - url: http://localhost:3000/api
+paths:
+  /health:
+    get:
+      tags: [salud]
+      summary: Consultar estado del servicio
+      security: []
+      responses:
+        '200':
+          description: Servicio disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, timestamp]
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: comercial-nova-api }
+                  timestamp: { type: string, format: date-time }
+  /auth/login:
+    post:
+      tags: [autenticación]
+      summary: Iniciar sesión
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, minLength: 3, example: admin }
+                password: { type: string, minLength: 6, format: password }
+      responses:
+        '201':
+          description: Sesión creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, user]
+                properties:
+                  accessToken: { type: string }
+                  user: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/me:
+    get:
+      tags: [autenticación]
+      summary: Consultar perfil autenticado
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil de la sesión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /products:
+    get:
+      tags: [productos]
+      summary: Listar y buscar productos
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: active
+          in: query
+          schema: { type: string, enum: ['true', 'false'] }
+      responses:
+        '200':
+          description: Productos encontrados (máximo 200)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [productos]
+      summary: Crear producto (ADMINISTRADOR)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProduct' }
+      responses:
+        '201':
+          description: Producto creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [productos]
+      summary: Consultar producto
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Producto encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [productos]
+      summary: Actualizar producto con control optimista (ADMINISTRADOR)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProduct' }
+      responses:
+        '200':
+          description: Producto actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '409':
+          description: La versión enviada está desactualizada
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiError'
+                  - type: object
+                    properties:
+                      code: { type: string, example: CONFLICTO_DE_VERSION }
+                      currentProduct: { $ref: '#/components/schemas/Product' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sales:
+    get:
+      tags: [ventas]
+      summary: Listar ventas (ADMINISTRADOR)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Últimas 200 ventas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Sale' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ventas]
+      summary: Registrar venta (ADMINISTRADOR u OPERARIO)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSale' }
+      responses:
+        '201':
+          description: Venta registrada y stock descontado atómicamente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sale' }
+        '400':
+          description: Producto inexistente o inactivo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '409':
+          description: Stock insuficiente; no se registra la venta
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiError'
+                  - type: object
+                    properties:
+                      code: { type: string, example: STOCK_INSUFICIENTE }
+                      details:
+                        type: array
+                        items: { $ref: '#/components/schemas/StockShortage' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Unauthorized:
+      description: Token ausente o inválido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Forbidden:
+      description: Rol insuficiente
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    User:
+      type: object
+      required: [id, username, fullName, role]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        fullName: { type: string }
+        role: { type: string, enum: [ADMINISTRADOR, OPERARIO] }
+    Seller:
+      type: object
+      required: [id, username, fullName]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        fullName: { type: string }
+    Product:
+      type: object
+      required: [id, sku, name, description, price, stock, version, active, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        description: { type: string }
+        price: { type: number, format: double }
+        stock: { type: integer, minimum: 0 }
+        version: { type: integer, minimum: 1 }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateProduct:
+      type: object
+      required: [sku, name, price, stock]
+      properties:
+        sku: { type: string, minLength: 3, maxLength: 40, pattern: '^[A-Za-z0-9-]+$' }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+        price: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+    UpdateProduct:
+      type: object
+      required: [version]
+      properties:
+        sku: { type: string, minLength: 3, maxLength: 40, pattern: '^[A-Za-z0-9-]+$' }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+        price: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+        active: { type: boolean }
+        version: { type: integer, minimum: 1 }
+    CreateSale:
+      type: object
+      required: [items]
+      properties:
+        customerName: { type: string, maxLength: 120 }
+        shippingAmount: { type: number, minimum: 0, maximum: 100000 }
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [productId, quantity]
+            properties:
+              productId: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1 }
+    Sale:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        customerName: { type: string }
+        subtotal: { type: number }
+        taxRate: { type: number }
+        taxAmount: { type: number }
+        shippingAmount: { type: number }
+        total: { type: number }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+        seller: { $ref: '#/components/schemas/Seller' }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              productId: { type: string, format: uuid }
+              productName: { type: string }
+              quantity: { type: integer }
+              unitPrice: { type: number }
+              subtotal: { type: number }
+    StockShortage:
+      type: object
+      properties:
+        productId: { type: string, format: uuid }
+        productName: { type: string }
+        requested: { type: integer }
+        available: { type: integer }
+    ApiError:
+      type: object
+      properties:
+        statusCode: { type: integer }
+        code: { type: string }
+        message:
+          oneOf:
+            - { type: string }
+            - { type: array, items: { type: string } }

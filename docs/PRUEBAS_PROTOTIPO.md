@@ -8,26 +8,31 @@ interfaz.
 - **Entorno:** macOS (Apple Silicon), Node.js 26.0.0, PostgreSQL 16.16, npm 11.12.1.
 - **Backend:** NestJS 11, `pg` (SQL explícito), Jest + Supertest.
 - **Base de pruebas:** `comercial_nova_test` (se crea y resetea sola).
-- **Comando principal:** `cd backend && npm run test:e2e`.
+- **Comando principal:** `node e2e/test-e2e.mjs` desde la raíz; inicia PostgreSQL e2e aislado en Docker.
 
 ---
 
 ## 1. Preparación
 
 ```bash
-# PostgreSQL local (o `docker compose up -d db` desde la raíz)
+# PostgreSQL de desarrollo opcional (`docker compose --profile development up -d db` desde la raíz)
 brew services start postgresql@16
 
 # Backend
 cd backend
 npm install
-npm run db:setup       # esquema + datos demo (BD de desarrollo)
-npm run test:e2e       # pruebas e2e (BD de pruebas, se resetea automáticamente)
+npm run db:setup       # esquema + datos demo sin borrar ventas ni tablas (BD de desarrollo)
 
-# Frontend
+# Frontend (en otra terminal)
 cd ../frontend
 npm install
 npm run dev            # http://localhost:5173
+```
+
+Desde otra terminal, en la raíz del repositorio, ejecutar la suite e2e (requiere Docker Compose):
+
+```bash
+node e2e/test-e2e.mjs
 ```
 
 Credenciales demo:
@@ -85,7 +90,9 @@ Ran all test suites.
 ```
 
 > Las pruebas usan `comercial_nova_test`. El `globalSetup` crea la base si no existe, aplica el
-> esquema, trunca tablas y vuelve a sembrar usuarios/productos. No modifican la base de desarrollo.
+> esquema, trunca tablas y vuelve a sembrar usuarios/productos. El reset de pruebas está limitado
+> a bases `_test`/`_dev` y requiere una autorización explícita que el propio runner configura.
+> No modifica la base de desarrollo.
 
 ---
 

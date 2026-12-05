@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
 import * as bcrypt from 'bcryptjs';
+import { assertSetupDbAllowed } from './setup-db-policy';
 
 function loadEnvFile() {
   const envPath = join(__dirname, '..', '.env');
@@ -89,22 +90,33 @@ async function seed(client: Client) {
     );
   }
 
-  console.log('Datos demo listos: admin/admin123 (ADMINISTRADOR), operario/operario123 (OPERARIO) y 10 productos.');
+  console.log('Datos demo listos: 2 usuarios y 10 productos.');
 }
 
 async function main() {
   loadEnvFile();
   const databaseUrl = process.env.DATABASE_URL ?? 'postgres://nova:nova@localhost:5432/comercial_nova';
   const createIfMissing = process.argv.includes('--create');
-  const reset = process.argv.includes('--reset') || process.argv.includes('--seed-only');
+  const reset = process.argv.includes('--reset');
+  const seedOnly = process.argv.includes('--seed-only');
+  const databaseName = new URL(databaseUrl).pathname.replace(/^\/+/, '');
+
+  assertSetupDbAllowed({
+    nodeEnv: process.env.NODE_ENV,
+    reset,
+    allowDestructiveReset: process.env.ALLOW_DESTRUCTIVE_DB_RESET,
+    databaseName,
+  });
 
   if (createIfMissing) await ensureDatabase(databaseUrl);
 
   const client = new Client({ connectionString: databaseUrl });
   await client.connect();
   try {
-    const schema = readFileSync(join(__dirname, '..', 'sql', 'schema.sql'), 'utf8');
-    await client.query(schema);
+    if (!seedOnly) {
+      const schema = readFileSync(join(__dirname, '..', 'sql', 'schema.sql'), 'utf8');
+      await client.query(schema);
+    }
 
     if (reset) {
       await client.query('TRUNCATE sale_items, sales, products, users RESTART IDENTITY CASCADE');

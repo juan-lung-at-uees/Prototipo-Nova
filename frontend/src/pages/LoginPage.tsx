@@ -14,7 +14,7 @@ const DEMO: Record<QuickRole, { username: string; password: string }> = {
 };
 
 export function LoginPage() {
-  const { session, login } = useAuth();
+  const { session, login, mode } = useAuth();
   const navigate = useNavigate();
   const [loadingRole, setLoadingRole] = useState<QuickRole | null>(null);
   const [username, setUsername] = useState('');
@@ -73,10 +73,13 @@ export function LoginPage() {
           </p>
           <div className="hero-tags">
             <span className="hero-tag">
-              <span className="live-dot" aria-hidden="true" /> Stock en vivo
+              <span className="live-dot" aria-hidden="true" />{' '}
+              {mode === 'demo' ? 'Stock local' : 'Stock en vivo'}
             </span>
-            <span className="hero-tag">Venta atómica</span>
-            <span className="hero-tag hero-tag--accent">API para móvil</span>
+            <span className="hero-tag">{mode === 'demo' ? 'Demo sin conexión' : 'Venta atómica'}</span>
+            <span className="hero-tag hero-tag--accent">
+              {mode === 'demo' ? 'Sin backend remoto' : 'API para móvil'}
+            </span>
           </div>
         </div>
 
@@ -94,7 +97,7 @@ export function LoginPage() {
             <code>admin / admin123</code>
           </div>
           <div className="demo-ticket-foot">
-            <span>Stock en vivo</span>
+            <span>{mode === 'demo' ? 'Datos locales' : 'Stock en vivo'}</span>
             <span>2 roles</span>
             <span>10 productos</span>
           </div>
@@ -190,7 +193,9 @@ export function LoginPage() {
           </form>
 
           <p className="login-footnote">
-            La API valida el rol en cada solicitud. Un operario no puede administrar el catálogo.
+            {mode === 'demo'
+              ? 'Las cuentas y los permisos son solo demostrativos en este navegador; no equivalen a autenticación real.'
+              : 'La API valida el rol en cada solicitud. Un operario no puede administrar el catálogo.'}
           </p>
         </div>
       </section>

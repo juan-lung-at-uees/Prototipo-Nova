@@ -1,15 +1,16 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+import { resolveDatabaseUrl } from '../config/runtime-config';
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
   private readonly pool: Pool;
 
   constructor(config: ConfigService) {
+    const nodeEnv = config.get<string>('NODE_ENV');
     this.pool = new Pool({
-      connectionString:
-        config.get<string>('DATABASE_URL') ?? 'postgres://nova:nova@localhost:5432/comercial_nova',
+      connectionString: resolveDatabaseUrl(nodeEnv, config.get<string>('DATABASE_URL')),
       max: 20,
     });
   }

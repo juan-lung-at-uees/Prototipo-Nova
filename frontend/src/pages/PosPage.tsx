@@ -31,7 +31,7 @@ const ADMIN_NAV = [
 const TAX_RATE = 15;
 
 export function PosPage() {
-  const { session } = useAuth();
+  const { session, mode } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -212,8 +212,8 @@ export function PosPage() {
             <h1>Mostrador</h1>
           </div>
           <div className="workspace-meta">
-            <span className="live-dot" aria-hidden="true" />
-            <span>Stock en vivo</span>
+            <span className={mode === 'demo' ? 'demo-dot' : 'live-dot'} aria-hidden="true" />
+            <span>{mode === 'demo' ? 'Stock local' : 'Stock en vivo'}</span>
             <span className="meta-divider">/</span>
             <span>{today}</span>
           </div>
@@ -521,8 +521,10 @@ export function PosPage() {
                   </button>
                   <p className="ticket-note">
                     Precios sin IVA. IVA {TAX_RATE}% sobre productos + despacho. El flete es
-                    manual y opcional: se suma al total solo si tiene valor. Una sola transacción
-                    verifica y descuenta el stock; si no alcanza, no se registra nada.
+                    manual y opcional: se suma al total solo si tiene valor.{' '}
+                    {mode === 'demo'
+                      ? 'El demo actualiza el stock localmente; no ofrece garantías ACID ni control de concurrencia.'
+                      : 'Una sola transacción verifica y descuenta el stock; si no alcanza, no se registra nada.'}
                   </p>
                   <div className="barcode" aria-hidden="true" />
                 </>

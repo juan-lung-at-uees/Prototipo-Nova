@@ -8,8 +8,10 @@ export default function globalSetup() {
     stdio: 'inherit',
     env: {
       ...process.env,
+      NODE_ENV: 'test',
       DATABASE_URL:
         process.env.TEST_DATABASE_URL ?? 'postgres://nova:nova@localhost:5432/comercial_nova_test',
+      ALLOW_DESTRUCTIVE_DB_RESET: 'true',
     },
   });
 }

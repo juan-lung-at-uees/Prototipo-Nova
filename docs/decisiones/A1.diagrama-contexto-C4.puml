@@ -1,0 +1,12 @@
+@startuml Nova_C4_Nivel1_Contexto
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title Comercial Nova - Contexto del sistema (C4 Nivel 1)
+
+Person(admin, "Administrador", "Gestiona el catálogo y consulta las ventas.")
+Person(operator, "Operario", "Registra ventas en el punto de atención.")
+System(nova, "Comercial Nova", "SPA y API para autenticación, catálogo y ventas.")
+
+Rel(admin, nova, "Administra productos y consulta ventas", "Web")
+Rel(operator, nova, "Registra ventas y consulta productos", "Web")
+@enduml

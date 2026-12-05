@@ -34,6 +34,7 @@ reutilizable por una futura app móvil.
 │       └── pages/           # login, POS, catálogo, ventas
 ├── docs/
 │   ├── PRUEBAS_PROTOTIPO.md # evidencias y recorrido de pruebas
+│   ├── decisiones/          # decisiones de diseño y arquitectura de solución
 │   └── evidencias/          # capturas de pantalla
 ├── docker-compose.yml       # PostgreSQL opcional vía Docker
 └── README.md
@@ -54,8 +55,21 @@ reutilizable por una futura app móvil.
 **Opción A — Docker (recomendada si ya usas Docker):**
 
 ```bash
-docker compose up -d db
+docker compose --profile development up -d db
 ```
+
+El Compose raíz es solo para desarrollo local; publica PostgreSQL en `127.0.0.1`, no en la red.
+No reutilices sus credenciales en producción.
+
+La suite e2e utiliza otro perfil, sin volumen persistente, puerto `5433` por defecto y proyecto
+Compose único por ejecución. Desde la raíz, después de instalar las dependencias del backend:
+
+```bash
+node e2e/test-e2e.mjs
+```
+
+Requiere Docker Compose disponible. El runner inicia y elimina su propia base de pruebas; no
+detiene ni limpia la base de desarrollo.
 
 **Opción B — PostgreSQL instalado localmente (Homebrew en macOS):**
 
@@ -72,16 +86,38 @@ createdb -O nova comercial_nova
 
 ### 2.2 Backend
 
+Antes de iniciar, crea `backend/.env` copiando `backend/.env.example` y sustituye `JWT_SECRET`
+por un secreto aleatorio generado criptográficamente de al menos 32 bytes. El valor de ejemplo
+se rechaza en producción.
+
+Antes de preparar la base demo, declara explícitamente el entorno local:
+
+```powershell
+$env:NODE_ENV = 'development'
+```
+
+En macOS/Linux, usa `export NODE_ENV=development`. Los scripts `db:setup`, `db:seed` y `db:reset`
+solo se permiten con `NODE_ENV=development` o `NODE_ENV=test`; nunca ejecutarlos en producción.
+
 ```bash
 cd backend
 npm install
-npm run db:setup   # crea la BD si falta, aplica schema.sql y carga datos demo
+npm run db:setup   # crea la BD si falta, aplica schema.sql y agrega/actualiza datos demo
 npm run start:dev  # API en http://localhost:3000/api
 ```
 
 - Swagger: <http://localhost:3000/api/docs>
 - Health: <http://localhost:3000/api/health>
-- `npm run db:setup` es idempotente y **reinicia los datos demo** (útil entre ensayos).
+- `db:setup` no borra tablas ni ventas. `db:seed` agrega/actualiza los usuarios y productos demo;
+  no debe ejecutarse en producción.
+- El reset destructivo está separado: configura una URL de desarrollo/pruebas terminada en
+  `_dev` o `_test`, define `ALLOW_DESTRUCTIVE_DB_RESET=true` y ejecuta `npm run db:reset`.
+  En PowerShell define `$env:ALLOW_DESTRUCTIVE_DB_RESET = 'true'`; en macOS/Linux usa
+  `export ALLOW_DESTRUCTIVE_DB_RESET=true`. El script rechaza entornos ausentes o no permitidos,
+  y cualquier base sin sufijo permitido.
+- En producción se requieren `DATABASE_URL`, `JWT_SECRET` y `CORS_ORIGIN` externos; CORS solo
+  acepta orígenes HTTPS explícitos, Swagger se deshabilita y la API no usa credenciales locales
+  de reserva. TLS, DNS, red privada y retención de logs dependen de la plataforma de despliegue.
 
 ### 2.3 Frontend
 
@@ -94,6 +130,15 @@ npm run dev        # SPA en http://localhost:5173
 ```
 
 Producción local: `npm run build` y `npm run preview` (CORS ya contempla el puerto 4173).
+
+Si `VITE_API_URL` no está definido o la API no responde al abrir la SPA, se inicia el modo demo
+local. El catálogo, los cambios de stock y las ventas se guardan en `localStorage`; la sesión
+demo permanece en `sessionStorage` y termina al cerrar la pestaña. El aviso superior identifica
+este modo y permite restablecer sus datos. Es una simulación sin autenticación real, sincronización
+entre dispositivos, respaldo ni garantías de transacción/concurrencia: no uses datos personales o
+ventas reales. Con `VITE_API_URL` configurada y una API saludable al iniciar, el frontend usa el
+backend; un fallo posterior se muestra como error y no cambia silenciosamente a datos locales.
+`VITE_DEMO_MODE=true` fuerza el demo, incluso si hay una URL de API configurada.
 
 ### 2.4 Usuarios demo
 
@@ -201,6 +246,17 @@ no toca los datos de desarrollo.
 
 Evidencias completas, salida real y capturas: [`docs/PRUEBAS_PROTOTIPO.md`](docs/PRUEBAS_PROTOTIPO.md).
 
+Para iniciar un PostgreSQL de prueba aislado en Docker, ejecutar la suite y retirar el contenedor
+al finalizar:
+
+```bash
+node e2e/test-e2e.mjs
+```
+
+Requiere Docker Compose y dependencias del backend instaladas (`cd backend && npm ci`). El puerto
+predeterminado es `5433`; se puede cambiar con `NOVA_TEST_DB_PORT`. El contenedor solo publica en
+localhost y no persiste datos.
+
 ---
 
 ## 6. Reutilización para la app móvil
@@ -213,9 +269,15 @@ La SPA no tiene lógica de negocio privilegiada: todo pasa por la misma API REST
 - CORS configurable por variable `CORS_ORIGIN`.
 - La app móvil solo implementa vistas; stock, roles y transacciones viven en el backend.
 
+La arquitectura implementada y las decisiones aceptadas sobre las diferencias frente al stack
+planeado están en [`docs/decisiones/arquitectura.puml`](docs/decisiones/arquitectura.puml) y
+[`docs/decisiones/ADR-001-stack-implementado.md`](docs/decisiones/ADR-001-stack-implementado.md).
+El contrato OpenAPI versionado está en [`docs/openapi.yaml`](docs/openapi.yaml); Swagger sigue
+disponible en ejecución en `/api/docs`.
+
 ---
 
-## 7. Guion corto para la sustentación
+## 7. Pasos para sustentación del prototipo (modo demo)
 
 1. **Mostrador (operario):** iniciar sesión con acceso rápido, buscar, agregar, cobrar. Mostrar que
    el stock baja y la venta aparece en administración.

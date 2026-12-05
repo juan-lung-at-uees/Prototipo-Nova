@@ -1,0 +1,113 @@
+@startuml Nova_Estructura_Codigo
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+title Comercial Nova - Clases y contratos implementados
+
+package "Controladores NestJS" {
+  class AuthController {
+    +login(dto: LoginDto)
+    +me(user: AuthUser)
+  }
+  class ProductsController {
+    +list(query: QueryProductsDto)
+    +getById(id: string)
+    +create(dto: CreateProductDto)
+    +update(id: string, dto: UpdateProductDto)
+  }
+  class SalesController {
+    +register(user: AuthUser, dto: CreateSaleDto)
+    +list()
+  }
+}
+
+package "Servicios" {
+  class AuthService {
+    +login(username: string, password: string)
+    +getProfile(id: string): Promise<AuthUser>
+  }
+  class ProductsService {
+    +list(search?, active?): Promise<Product[]>
+    +getById(id: string): Promise<Product>
+    +create(dto: CreateProductDto): Promise<Product>
+    +update(id: string, dto: UpdateProductDto): Promise<Product>
+  }
+  class SalesService {
+    +register(seller: AuthUser, dto: CreateSaleDto): Promise<Sale>
+    +list(): Promise<Sale[]>
+  }
+}
+
+package "Repositorios y acceso a datos" {
+  class ProductsRepository {
+    +findAll(search?, active?): Promise<Product[]>
+    +findById(id: string): Promise<Product | null>
+    +create(dto: CreateProductDto): Promise<Product>
+    +updateOptimistic(id: string, dto: UpdateProductDto): Promise<Product | null>
+  }
+  class SalesRepository {
+    +createSale(seller, customerName, shippingAmount, items): Promise<Sale>
+    +findAll(): Promise<Sale[]>
+  }
+  class DatabaseService {
+    +query(text, params): Promise<QueryResult>
+    +withTransaction(work): Promise<T>
+  }
+}
+
+package "Contratos y modelos TypeScript" {
+  interface Product {
+    +id: string
+    +sku: string
+    +name: string
+    +price: number
+    +stock: number
+    +version: number
+    +active: boolean
+  }
+  interface Sale {
+    +id: string
+    +customerName: string
+    +subtotal: number
+    +taxRate: number
+    +taxAmount: number
+    +shippingAmount: number
+    +total: number
+    +status: string
+  }
+  interface AuthUser {
+    +id: string
+    +username: string
+    +fullName: string
+    +role: Role
+  }
+  class CreateProductDto
+  class UpdateProductDto
+  class CreateSaleDto
+  class SaleItemDto
+  class QueryProductsDto
+}
+
+AuthController --> AuthService
+ProductsController --> ProductsService
+SalesController --> SalesService
+AuthService --> DatabaseService
+ProductsService --> ProductsRepository
+SalesService --> SalesRepository
+ProductsRepository --> DatabaseService
+SalesRepository --> DatabaseService
+ProductsRepository ..> Product : mapea filas
+SalesRepository ..> Sale : construye respuesta
+AuthService ..> AuthUser : devuelve perfil
+ProductsController ..> CreateProductDto
+ProductsController ..> UpdateProductDto
+ProductsController ..> QueryProductsDto
+SalesController ..> CreateSaleDto
+CreateSaleDto *-- SaleItemDto
+
+note bottom of SalesRepository
+No hay actualmente clases de dominio Producto/Venta, interfaces de repositorio,
+ClienteController, AuditoriaService ni adaptadores Prisma. customerName es un
+dato de la venta, no una entidad o módulo de clientes independiente.
+end note
+@enduml
